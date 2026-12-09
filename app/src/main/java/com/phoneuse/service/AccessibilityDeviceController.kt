@@ -303,12 +303,24 @@ class AccessibilityDeviceController(
             val n = cur ?: return false
             if (n.isEnabled && (if (long) n.isLongClickable else n.isClickable)) {
                 if (!n.isVisibleToUser) return false
+                // A clickable parent bigger than the named element (a whole answer row around a small side
+                // button) is clicked in its middle, not on the element. Chrome and other web views click the
+                // centre of the node they are given, so the button is missed while the click still reports
+                // success. Return false here and the caller touches the element's own point instead.
+                if (depth > 0 && !clickLandsOn(node.bounds, n)) return false
                 overlay?.showTouch(node.bounds.centerX, node.bounds.centerY, long = long)
                 return n.performAction(action)
             }
             cur = n.parent
         }
         return false
+    }
+
+    /** True when clicking [clickable] in its middle lands inside [target], the element the model named. */
+    private fun clickLandsOn(target: Bounds, clickable: AccessibilityNodeInfo): Boolean {
+        val r = Rect()
+        clickable.getBoundsInScreen(r)
+        return target.containsPoint(r.centerX(), r.centerY())
     }
 
     override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): Boolean {
